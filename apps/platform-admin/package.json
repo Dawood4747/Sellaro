@@ -1,0 +1,32 @@
+{
+  "name": "@ecommerce/platform-admin",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3004",
+    "build": "next build",
+    "start": "next start -p 3004",
+    "lint": "eslint \"**/*.ts*\"",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "14.0.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "@ecommerce/ui": "*",
+    "@ecommerce/api": "*",
+    "@ecommerce/auth": "*",
+    "@ecommerce/database": "*",
+    "@tanstack/react-query": "^4.40.1",
+    "@trpc/client": "^10.40.0",
+    "@trpc/react-query": "^10.40.0",
+    "superjson": "^1.13.1"
+  },
+  "devDependencies": {
+    "typescript": "^5.2.0",
+    "eslint": "^8.51.0",
+    "tailwindcss": "^3.3.3",
+    "postcss": "^8.4.31",
+    "autoprefixer": "^10.4.16"
+  }
+}

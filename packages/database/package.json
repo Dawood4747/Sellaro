@@ -1,0 +1,29 @@
+{
+  "name": "@ecommerce/database",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "scripts": {
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:studio": "prisma studio",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "lint": "eslint \"**/*.ts*\"",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.5.0"
+  },
+  "devDependencies": {
+    "prisma": "^5.5.0",
+    "tsx": "^3.14.0",
+    "@types/node": "^20.8.0",
+    "eslint": "^8.51.0",
+    "typescript": "^5.2.0",
+    "vitest": "^0.34.6"
+  }
+}

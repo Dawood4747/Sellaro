@@ -1,0 +1,1 @@
+SELECT id, name, subdomain, domain, status FROM "Tenant";

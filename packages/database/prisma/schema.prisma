@@ -1,0 +1,752 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Tenant and user management
+model Tenant {
+  id          String   @id @default(cuid())
+  name        String
+  domain      String   @unique
+  subdomain   String   @unique
+  settings    String
+  status      String @default("ACTIVE")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Stripe Connect fields
+  stripeAccountId           String?  @unique
+  stripeAccountStatus       String   @default("pending")
+  stripeOnboardingCompleted Boolean  @default(false)
+  stripeChargesEnabled      Boolean  @default(false)
+  stripePayoutsEnabled      Boolean  @default(false)
+  
+  // Relations
+  users       User[]
+  products    Product[]
+  orders      Order[]
+  carts       Cart[]
+  promotions  Promotion[]
+  banners     Banner[]
+  integrations Integration[]
+  wallets     Wallet[]
+  microLoans  MicroLoan[]
+  marketplaceListings MarketplaceListing[]
+  mobileApps  MobileApp[]
+  kycVerifications KYCVerification[]
+  loyaltyPrograms LoyaltyProgram[]
+  referralPrograms ReferralProgram[]
+  influencerCollabs InfluencerCollab[]
+  growthScores GrowthScore[]
+  aiPlaybooks AIPlaybook[]
+  achievements Achievement[]
+  aiAgents    AIAgent[]
+  
+  @@map("tenants")
+}
+
+model User {
+  id          String   @id @default(cuid())
+  tenantId    String
+  email       String
+  name        String?
+  password    String?
+  provider    String?
+  providerId  String?
+  role        String @default("SELLER")
+  status      String @default("ACTIVE")
+  settings      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  orders      Order[]
+  carts       Cart[]
+  accounts    Account[]
+  sessions    Session[]
+  
+  @@unique([tenantId, email])
+  @@map("users")
+}
+
+// NextAuth.js models
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// Product catalog
+model Product {
+  id              String   @id @default(cuid())
+  tenantId        String
+  sku             String
+  title           String
+  description     String?
+  shortDescription String?
+  seoTitle        String?
+  seoDescription  String?
+  metaKeywords    String?
+  price           Decimal
+  compareAtPrice  Decimal?
+  cost            Decimal?
+  weight          Decimal?
+  status          String @default("DRAFT")
+  aiGenerated     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  // Relations
+  tenant          Tenant @relation(fields: [tenantId], references: [id])
+  variants        ProductVariant[]
+  images          ProductImage[]
+  categories      ProductCategory[]
+  inventory       InventoryItem[]
+  orderItems      OrderItem[]
+  cartItems       CartItem[]
+  marketplaceListings MarketplaceListing[]
+  
+  @@unique([tenantId, sku])
+  @@map("products")
+}
+
+model ProductVariant {
+  id              String   @id @default(cuid())
+  productId       String
+  sku             String
+  title           String
+  price           Decimal?
+  compareAtPrice  Decimal?
+  attributes      String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  // Relations
+  product         Product @relation(fields: [productId], references: [id])
+  inventory       InventoryItem[]
+  orderItems      OrderItem[]
+  cartItems       CartItem[]
+  
+  @@unique([productId, sku])
+  @@map("product_variants")
+}
+
+model ProductImage {
+  id          String   @id @default(cuid())
+  productId   String
+  url         String
+  altText     String?
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+  
+  // Relations
+  product     Product @relation(fields: [productId], references: [id])
+  
+  @@map("product_images")
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  tenantId    String
+  name        String
+  slug        String
+  description String?
+  parentId    String?
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  parent      Category? @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children    Category[] @relation("CategoryHierarchy")
+  products    ProductCategory[]
+  
+  @@unique([tenantId, slug])
+  @@map("categories")
+}
+
+model ProductCategory {
+  productId   String
+  categoryId  String
+  
+  // Relations
+  product     Product @relation(fields: [productId], references: [id])
+  category    Category @relation(fields: [categoryId], references: [id])
+  
+  @@id([productId, categoryId])
+  @@map("product_categories")
+}
+
+model InventoryItem {
+  id              String   @id @default(cuid())
+  productId       String?
+  variantId       String?
+  quantity        Int
+  reservedQuantity Int     @default(0)
+  location        String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  // Relations
+  product         Product? @relation(fields: [productId], references: [id])
+  variant         ProductVariant? @relation(fields: [variantId], references: [id])
+  
+  @@map("inventory_items")
+}
+
+// Order management
+model Order {
+  id                String   @id @default(cuid())
+  tenantId          String
+  customerId        String?
+  orderNumber       String
+  status            String @default("PENDING")
+  subtotal          Decimal
+  taxTotal          Decimal
+  shippingTotal     Decimal
+  discountTotal     Decimal
+  total             Decimal
+  currency          String
+  paymentStatus     String @default("PENDING")
+  fulfillmentStatus String @default("UNFULFILLED")
+  source            String @default("STOREFRONT")
+  shippingAddress   String
+  billingAddress    String
+  notes             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  // Relations
+  tenant            Tenant @relation(fields: [tenantId], references: [id])
+  customer          User? @relation(fields: [customerId], references: [id])
+  items             OrderItem[]
+  payments          Payment[]
+  discounts         AppliedDiscount[]
+  fraudAssessments  FraudAssessment[]
+  
+  @@unique([tenantId, orderNumber])
+  @@map("orders")
+}
+
+model OrderItem {
+  id              String   @id @default(cuid())
+  orderId         String
+  productId       String?
+  variantId       String?
+  quantity        Int
+  price           Decimal
+  total           Decimal
+  createdAt       DateTime @default(now())
+  
+  // Relations
+  order           Order @relation(fields: [orderId], references: [id])
+  product         Product? @relation(fields: [productId], references: [id])
+  variant         ProductVariant? @relation(fields: [variantId], references: [id])
+  
+  @@map("order_items")
+}
+
+model Payment {
+  id              String   @id @default(cuid())
+  orderId         String
+  amount          Decimal
+  currency        String
+  status          String @default("PENDING")
+  method          String
+  transactionId   String?
+  createdAt       DateTime @default(now())
+  
+  // Relations
+  order           Order @relation(fields: [orderId], references: [id])
+  
+  @@map("payments")
+}
+
+// Cart management
+model Cart {
+  id              String   @id @default(cuid())
+  tenantId        String
+  sessionId       String?  // For guest users
+  customerId      String?  // For authenticated users
+  status          String @default("ACTIVE")
+  expiresAt       DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  // Relations
+  tenant          Tenant @relation(fields: [tenantId], references: [id])
+  customer        User? @relation(fields: [customerId], references: [id])
+  items           CartItem[]
+  
+  @@unique([tenantId, sessionId])
+  @@unique([tenantId, customerId])
+  @@map("carts")
+}
+
+model CartItem {
+  id              String   @id @default(cuid())
+  cartId          String
+  productId       String?
+  variantId       String?
+  quantity        Int
+  price           Decimal  // Price at time of adding to cart
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  // Relations
+  cart            Cart @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product         Product? @relation(fields: [productId], references: [id])
+  variant         ProductVariant? @relation(fields: [variantId], references: [id])
+  
+  @@unique([cartId, productId, variantId])
+  @@map("cart_items")
+}
+
+// Promotions and pricing
+model Promotion {
+  id            String   @id @default(cuid())
+  tenantId      String
+  title         String
+  description   String?
+  type          String
+  value         Decimal
+  conditions    String
+  actions       String
+  priority      Int      @default(0)
+  stackable     Boolean  @default(false)
+  usageLimit    Int?
+  usageCount    Int      @default(0)
+  startsAt      DateTime
+  endsAt        DateTime?
+  status        String @default("ACTIVE")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+  appliedDiscounts AppliedDiscount[]
+  
+  @@map("promotions")
+}
+
+model AppliedDiscount {
+  id            String   @id @default(cuid())
+  orderId       String
+  promotionId   String
+  amount        Decimal
+  createdAt     DateTime @default(now())
+  
+  // Relations
+  order         Order @relation(fields: [orderId], references: [id])
+  promotion     Promotion @relation(fields: [promotionId], references: [id])
+  
+  @@map("applied_discounts")
+}
+
+// Integrations and channels
+model Integration {
+  id            String   @id @default(cuid())
+  tenantId      String
+  platform      String
+  credentials   String
+  settings      String
+  status        String @default("ACTIVE")
+  lastSyncAt    DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+  
+  @@unique([tenantId, platform])
+  @@map("integrations")
+}
+
+// Fintech models
+model Wallet {
+  id            String   @id @default(cuid())
+  tenantId      String
+  currency      String
+  balance       Decimal  @default(0)
+  availableBalance Decimal @default(0)
+  status        String @default("ACTIVE")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+  transactions  WalletTransaction[]
+  
+  @@unique([tenantId, currency])
+  @@map("wallets")
+}
+
+model WalletTransaction {
+  id            String   @id @default(cuid())
+  walletId      String
+  type          String
+  amount        Decimal
+  currency      String
+  description   String
+  reference     String?
+  status        String @default("PENDING")
+  createdAt     DateTime @default(now())
+  
+  // Relations
+  wallet        Wallet @relation(fields: [walletId], references: [id])
+  
+  @@map("wallet_transactions")
+}
+
+model MicroLoan {
+  id            String   @id @default(cuid())
+  tenantId      String
+  amount        Decimal
+  currency      String
+  interestRate  Decimal
+  termDays      Int
+  status        String @default("PENDING")
+  approvedAt    DateTime?
+  dueDate       DateTime?
+  repaidAt      DateTime?
+  createdAt     DateTime @default(now())
+  
+  // Relations
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+  
+  @@map("micro_loans")
+}
+
+// Marketplace models
+model MarketplaceListing {
+  id            String   @id @default(cuid())
+  productId     String
+  tenantId      String
+  status        String @default("ACTIVE")
+  commission    Decimal
+  featured      Boolean @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  product       Product @relation(fields: [productId], references: [id])
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+  
+  @@unique([productId, tenantId])
+  @@map("marketplace_listings")
+}
+
+// Mobile app models
+model MobileApp {
+  id            String   @id @default(cuid())
+  tenantId      String
+  appName       String
+  bundleId      String
+  version       String
+  status        String @default("DEVELOPMENT")
+  config        String
+  theme         String
+  features      String?
+  publishedAt   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+  
+  @@unique([tenantId])
+  @@map("mobile_apps")
+}
+
+// Banner management models
+model Banner {
+  id            String   @id @default(cuid())
+  tenantId      String
+  title         String
+  description   String?
+  content       String   // HTML content
+  imageUrl      String?
+  linkUrl       String?
+  placement     String   // 'homepage', 'product', 'category', 'cart', 'checkout'
+  position      String   // 'top', 'bottom', 'sidebar', 'popup'
+  priority      Int      @default(0)
+  status        String   @default("DRAFT") // 'DRAFT', 'SCHEDULED', 'ACTIVE', 'INACTIVE', 'EXPIRED'
+  startsAt      DateTime?
+  endsAt        DateTime?
+  targetAudience String? // 'all', 'new_customers', 'returning_customers', 'specific_segment'
+  targetPages   String? // JSON string of page paths or patterns
+  clickCount    Int      @default(0)
+  impressionCount Int    @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+  aiSuggestions BannerAISuggestion[]
+  
+  @@index([tenantId, status, startsAt, endsAt])
+  @@map("banners")
+}
+
+model BannerAISuggestion {
+  id            String   @id @default(cuid())
+  bannerId      String
+  type          String   // 'content', 'design', 'timing', 'targeting'
+  suggestion    String
+  reasoning     String?
+  confidence    Float    // 0-1 confidence score
+  status        String   @default("PENDING") // 'PENDING', 'ACCEPTED', 'REJECTED'
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  banner        Banner @relation(fields: [bannerId], references: [id], onDelete: Cascade)
+  
+  @@index([bannerId, type, status])
+  @@map("banner_ai_suggestions")
+}
+
+// Compliance models
+model KYCVerification {
+  id            String   @id @default(cuid())
+  tenantId      String
+  documents     String
+  status        String @default("PENDING")
+  verifiedAt    DateTime?
+  rejectedAt    DateTime?
+  rejectionReason String?
+  riskScore     Decimal?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+  
+  @@map("kyc_verifications")
+}
+
+model FraudAssessment {
+  id            String   @id @default(cuid())
+  orderId       String
+  riskScore     Decimal
+  riskLevel     String
+  flags         String?
+  decision      String
+  reviewedAt    DateTime?
+  createdAt     DateTime @default(now())
+  
+  // Relations
+  order         Order @relation(fields: [orderId], references: [id])
+  
+  @@map("fraud_assessments")
+}
+
+// Community models
+model LoyaltyProgram {
+  id            String   @id @default(cuid())
+  tenantId      String
+  name          String
+  type          String
+  config        String
+  status        String @default("ACTIVE")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+  rewards       LoyaltyReward[]
+  
+  @@map("loyalty_programs")
+}
+
+model LoyaltyReward {
+  id            String   @id @default(cuid())
+  programId     String
+  customerId    String
+  points        Int
+  description   String
+  createdAt     DateTime @default(now())
+  
+  // Relations
+  program       LoyaltyProgram @relation(fields: [programId], references: [id])
+  
+  @@map("loyalty_rewards")
+}
+
+model ReferralProgram {
+  id            String   @id @default(cuid())
+  tenantId      String
+  rewardType    String
+  rewardValue   Decimal
+  minimumPurchase Decimal?
+  maxRewards    Int?
+  status        String @default("ACTIVE")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+  referrals     Referral[]
+  
+  @@map("referral_programs")
+}
+
+model Referral {
+  id            String   @id @default(cuid())
+  programId     String
+  referrerId    String
+  refereeId     String
+  status        String @default("PENDING")
+  rewardAmount  Decimal?
+  createdAt     DateTime @default(now())
+  
+  // Relations
+  program       ReferralProgram @relation(fields: [programId], references: [id])
+  
+  @@map("referrals")
+}
+
+model InfluencerCollab {
+  id            String   @id @default(cuid())
+  tenantId      String
+  influencerId  String
+  campaignType  String
+  products      String?
+  commission    Decimal
+  status        String @default("PENDING")
+  startDate     DateTime
+  endDate       DateTime?
+  metrics       String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+  
+  @@map("influencer_collabs")
+}
+
+// Growth engine models
+model GrowthScore {
+  id            String   @id @default(cuid())
+  tenantId      String
+  overallScore  Decimal
+  seoScore      Decimal
+  campaignScore Decimal
+  conversionScore Decimal
+  engagementScore Decimal
+  calculatedAt  DateTime @default(now())
+  
+  // Relations
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+  
+  @@map("growth_scores")
+}
+
+model AIPlaybook {
+  id            String   @id @default(cuid())
+  tenantId      String
+  goal          String
+  steps         String
+  progress      String
+  status        String @default("ACTIVE")
+  completedAt   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+  
+  @@map("ai_playbooks")
+}
+
+model Achievement {
+  id            String   @id @default(cuid())
+  tenantId      String
+  type          String
+  title         String
+  description   String
+  points        Int
+  unlockedAt    DateTime @default(now())
+  
+  // Relations
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+  
+  @@map("achievements")
+}
+
+// AI Agent models
+model AIAgent {
+  id            String   @id @default(cuid())
+  tenantId      String
+  type          String
+  name          String
+  config        String
+  status        String @default("ACTIVE")
+  lastAction    DateTime?
+  performance   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+  actions       AgentAction[]
+  
+  @@map("ai_agents")
+}
+
+model AgentAction {
+  id            String   @id @default(cuid())
+  agentId       String
+  type          String
+  description   String
+  result        String?
+  success       Boolean
+  createdAt     DateTime @default(now())
+  
+  // Relations
+  agent         AIAgent @relation(fields: [agentId], references: [id])
+  
+  @@map("agent_actions")
+}

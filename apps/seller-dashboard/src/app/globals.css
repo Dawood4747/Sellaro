@@ -1,0 +1,143 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom styles */
+:root {
+  --foreground-rgb: 0, 0, 0;
+  --background-start-rgb: 214, 219, 220;
+  --background-end-rgb: 255, 255, 255;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --foreground-rgb: 255, 255, 255;
+    --background-start-rgb: 0, 0, 0;
+    --background-end-rgb: 0, 0, 0;
+  }
+}
+
+body {
+  color: rgb(var(--foreground-rgb));
+  background: linear-gradient(
+      to bottom,
+      transparent,
+      rgb(var(--background-end-rgb))
+    )
+    rgb(var(--background-start-rgb));
+}
+
+/* Custom component styles */
+.card-hover {
+  @apply transition-all duration-200 hover:shadow-lg hover:-translate-y-1;
+}
+
+.gradient-bg {
+  @apply bg-gradient-to-br from-blue-50 to-indigo-100;
+}
+
+.text-gradient {
+  @apply bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent;
+}
+
+/* Animation classes */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.3s ease-out;
+}
+
+/* Loading spinner */
+.spinner {
+  @apply animate-spin rounded-full border-2 border-gray-300 border-t-blue-600;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a8a8a8;
+}
+
+@layer base {
+  h1, h2, h3, h4, h5, h6 { @apply font-semibold tracking-tight; }
+  h1 { @apply text-3xl sm:text-4xl md:text-5xl; }
+  h2 { @apply text-2xl sm:text-3xl md:text-4xl; }
+  h3 { @apply text-xl sm:text-2xl; }
+  p { @apply leading-7 text-muted-foreground; }
+  a { @apply text-primary underline-offset-4 hover:underline; }
+  ::selection { background: hsl(var(--primary) / 0.15); }
+  :focus-visible { outline: none; box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring)); }
+}
+
+@layer components {
+  .container-app { @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8; }
+  
+  /* Card components with proper token usage */
+  .card-elevated { 
+    background-color: hsl(var(--card));
+    color: hsl(var(--card-foreground));
+    @apply rounded-xl border shadow-sm transition-shadow;
+  }
+  .card-elevated:hover { @apply shadow-md; }
+  
+  .btn-primary-gradient {
+    @apply inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium;
+    color: hsl(var(--primary-foreground));
+    background-image: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary) / 0.9));
+    box-shadow: 0 10px 20px -10px hsl(var(--primary) / 0.4);
+  }
+  .btn-primary-gradient:hover { box-shadow: 0 20px 25px -15px hsl(var(--primary) / 0.5); }
+  
+  .soft-border { box-shadow: 0 1px 0 0 hsl(var(--border)); }
+  .surface-subtle { background: linear-gradient(180deg, hsl(var(--muted) / 0.2), transparent); }
+  
+  /* Auth route background and wrapper */
+  .auth {
+    /* soft gradient background with primary tint */
+    background:
+      radial-gradient(ellipse at top left, hsl(var(--primary) / 0.08) 0, transparent 50%),
+      radial-gradient(ellipse at bottom right, hsl(var(--muted) / 0.15) 0, transparent 50%),
+      linear-gradient(180deg, hsl(var(--background)), hsl(var(--background)));
+  }
+  
+  .auth-container {
+    @apply w-full max-w-md md:max-w-lg lg:max-w-xl;
+  }
+  
+  /* Form and heading polish */
+  .input-like {
+    @apply h-11;
+  }
+  
+  .heading-xl {
+    @apply text-2xl sm:text-3xl font-semibold tracking-tight;
+  }
+}
+
+@layer utilities {
+  /* Ensure these token-based text colors exist for @apply */
+  .text-muted-foreground { color: hsl(var(--muted-foreground)); }
+  .text-card-foreground { color: hsl(var(--card-foreground)); }
+  .text-primary { color: hsl(var(--primary)); }
+}
